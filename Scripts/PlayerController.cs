@@ -1,9 +1,19 @@
 using UnityEngine;
+using UnityEngine.SceneManagement;
 
 public class PlayerController : MonoBehaviour
 {
     public float speed = 5f;
     public float jumpForce = 5f;
+
+    [Header("Audio")]
+    public AudioSource audioSource;
+    public AudioClip jumpSound;
+
+    [Header("Vida")]
+    public int maxHealth = 3;
+    private int currentHealth;
+    private bool isGameOver;
 
     [Header("Ground Check")]
     public Transform groundCheck;
@@ -15,38 +25,64 @@ public class PlayerController : MonoBehaviour
     private float moveInput;
     private bool isGrounded;
 
-    // Start is called once before the first execution of Update after the MonoBehaviour is created
     void Start()
     {
         rb = GetComponent<Rigidbody2D>();
         anim = GetComponent<Animator>();
+        currentHealth = maxHealth;
+        isGameOver = false;
     }
 
-    // Update is called once per frame
     void Update()
     {
-        //Movimiento horizontal
+        if (isGameOver)
+            return;
+
         moveInput = Input.GetAxis("Horizontal");
-        
+
         if (moveInput > 0)
             transform.localScale = new Vector3(1, 1, 1);
         else if (moveInput < 0)
             transform.localScale = new Vector3(-1, 1, 1);
-        
+
         if (Input.GetButtonDown("Jump") && isGrounded)
-            rb.linearVelocity = new Vector2(rb.linearVelocity.x, jumpForce); 
-        
+        {
+            rb.linearVelocity = new Vector2(rb.linearVelocity.x, jumpForce);
+
+            if (audioSource != null && jumpSound != null)
+                audioSource.PlayOneShot(jumpSound);
+        }
+
         if (anim != null)
+        {
+            anim.SetBool("isMoving", Mathf.Abs(moveInput) > 0.01f);
             anim.SetBool("isJumping", !isGrounded);
+        }
     }
 
     void FixedUpdate()
     {
-        // Comprueba si el circulo en los pies toca la capa Suelo
+        if (isGameOver)
+            return;
+
         isGrounded = Physics2D.OverlapCircle(groundCheck.position, groundCheckRadius, groundLayer);
-        
-        // El movimiento fisico va en FixedUpdate, no en Update
         rb.linearVelocity = new Vector2(moveInput * speed, rb.linearVelocity.y);
+    }
+
+    public void TakeDamage(int damage = 1)
+    {
+        if (currentHealth <= 0)
+        {
+            isGameOver = true;
+            moveInput = 0f;
+
+            if (rb != null)
+                rb.linearVelocity = Vector2.zero;
+
+            GameManager gm = GameManager.Instance != null ? GameManager.Instance : Object.FindAnyObjectByType<GameManager>();
+            if (gm != null)
+                gm.GameOver();
+        }
     }
 
     void OnDrawGizmosSelected()
